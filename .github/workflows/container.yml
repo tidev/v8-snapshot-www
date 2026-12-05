@@ -61,7 +61,7 @@ jobs:
       - name: Start the image
         run: |
           set -euo pipefail
-          docker run --detach --name server --memory 768m --cpus 1 --publish 3000:3000 "$IMAGE:$GITHUB_SHA"
+          docker run --detach --name server --memory 512m --cpus 1 --publish 3000:3000 "$IMAGE:$GITHUB_SHA"
           for _ in $(seq 30); do
             if curl --silent --fail --output /dev/null http://localhost:3000/; then
               echo "Up."

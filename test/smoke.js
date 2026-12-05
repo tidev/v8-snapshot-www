@@ -63,6 +63,15 @@ await step('stops a script that never ends, and is busy meanwhile', async () => 
 	assert.match(body, /took longer than/);
 });
 
+await step('survives a script that eats memory', async () => {
+	// Either V8 gives up or the container's memory limit kills `mksnapshot`,
+	// the biggest process in it. The server itself carries on.
+	const res = await gen(
+		JSON.stringify({ v8, script: '}; const a = []; while (true) a.push(new Array(1e6).fill(1)); {' })
+	);
+	assert.equal(res.status, 422, await res.text());
+});
+
 await step('works again afterwards', async () => {
 	const res = await gen(payload);
 	assert.equal(res.status, 200);

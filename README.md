@@ -36,7 +36,7 @@ on a Mac `/gen` only answers its errors. `test/smoke.js` checks a running server
 ## Deploy
 
 It runs on titaniumsdk.com's droplet under Coolify, as the application **v8-snapshot** in the
-**TiDev** project, on a Docker network of its own, with 1 CPU and 768 MB.
+**TiDev** project, on a Docker network of its own, with 1 CPU and 512 MB. A request peaks at about 110 MB.
 
 `.github/workflows/container.yml` builds the image, runs the smoke test against it, pushes it to
 `ghcr.io/tidev/v8-snapshot-www` and has Coolify deploy it, on every push to `main`. Nothing builds on
