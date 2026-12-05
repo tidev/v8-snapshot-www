@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -62,9 +63,23 @@ test('accepts only four dot-separated numbers as the version', async () => {
 	}
 });
 
+// Only the headers are sent: the server answers from Content-Length without
+// reading the body, and a client still writing one would race the close.
 test('refuses a body over the limit', async () => {
-	const res = await gen({ v8: '8.8.278.17', script: 'x'.repeat(3 * 1024 * 1024) });
-	assert.equal(res.status, 413);
+	const status = await new Promise((resolve, reject) => {
+		const req = http.request(`${base}/gen`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', 'content-length': 3 * 1024 * 1024 }
+		});
+		req.on('response', (res) => {
+			res.resume();
+			resolve(res.statusCode);
+			req.destroy();
+		});
+		req.on('error', reject);
+		req.flushHeaders();
+	});
+	assert.equal(status, 413);
 });
 
 test('answers anything else with 404', async () => {
