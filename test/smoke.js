@@ -49,7 +49,9 @@ await step('rejects a version with no V8 build', async () => {
 });
 
 await step('stops a script that never ends, and is busy meanwhile', async () => {
-	const endless = gen(JSON.stringify({ v8, script: 'while (true) {}' }));
+	// The script is wrapped in a function that `mksnapshot` only compiles, so
+	// the loop has to close that function to run at the top level.
+	const endless = gen(JSON.stringify({ v8, script: '}; while (true) {} {' }));
 	// Let the endless one take the server first.
 	await new Promise((resolve) => setTimeout(resolve, 2000));
 	const meanwhile = await gen(payload);
