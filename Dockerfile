@@ -1,13 +1,25 @@
-FROM node:20
+# The snapshot server for titaniumsdk.com's Coolify droplet (TI-118). Built and
+# checked by .github/workflows/container.yml, which pushes it to
+# ghcr.io/tidev/v8-snapshot-www. Nothing builds on the server.
+FROM node:26-slim
 
-WORKDIR /app
-COPY . /app
-
+# bzip2 unpacks V8's release archives. The 32-bit `mksnapshot` binaries, for
+# x86 and arm, need the i386 C and C++ runtimes.
 RUN dpkg --add-architecture i386 \
 	&& apt-get update \
-	&& apt-get -y install libc6:i386 libncurses5:i386 libstdc++6:i386 \
-	&& corepack enable \
-	&& pnpm install --frozen-lockfile
+	&& apt-get install --yes --no-install-recommends bzip2 libc6:i386 libstdc++6:i386 \
+	&& rm -rf /var/lib/apt/lists/*
 
-EXPOSE 80/tcp
-CMD node app --port 80
+WORKDIR /app
+COPY package.json ./
+COPY app ./app
+COPY static ./static
+
+# Downloaded V8 builds. Lost with the container, and fetched again on the first
+# request for each version, which takes seconds.
+RUN mkdir /data && chown node:node /data
+ENV DATA_DIR=/data PORT=3000
+
+USER node
+EXPOSE 3000
+CMD ["node", "app/index.js"]

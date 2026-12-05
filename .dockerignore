@@ -3,4 +3,6 @@
 .gitignore
 Dockerfile
 LICENSE
+README.md
+node_modules
 test

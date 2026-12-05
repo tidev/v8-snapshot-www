@@ -1,22 +1,47 @@
 # V8Snapshots.h Generator Site
 
-This site generates a V8Snapshots.h file so that macOS and Windows machines can build the Titanium SDK. Generating the snapshot header requires a Linux machine.
+This site generates a `V8Snapshots.h` file so that macOS and Windows machines can build the Titanium
+SDK. Generating the snapshot header requires a Linux machine, because V8's `mksnapshot` is a Linux
+binary.
 
 Production: https://v8-snapshot.titaniumsdk.com/
 
+Every SDK release has that hostname built in (`android/titanium/libv8-services.js`), so it has to
+stay exactly as it is.
+
+## API
+
+`POST /gen` with `Content-Type: application/json` and a body of
+`{ "v8": "<V8 version>", "script": "<rolled-up ti.main.js>" }`. The answer is:
+
+- **200** with the header.
+- **202** when another request is being handled. Post again in a few seconds; the SDK does.
+- **400** for a body that isn't that shape, a version that isn't four dot-separated numbers, or a
+  version with no V8 build.
+- **413** for a body over 2 MiB.
+- **422** when `mksnapshot` fails on the script, or runs for more than 60 seconds.
+
 ## Dev
 
-	pnpm i
-	pnpm start
+No dependencies.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+	npm start
+	npm test
+
+Open [http://localhost:3000](http://localhost:3000) to see it. Generating needs Linux on x86-64, so
+on a Mac `/gen` only answers its errors. `test/smoke.js` checks a running server end to end:
+
+	node test/smoke.js http://localhost:3000
 
 ## Deploy
 
-One time:
+It runs on titaniumsdk.com's droplet under Coolify, as the application **v8-snapshot** in the
+**TiDev** project, on a Docker network of its own, with 1 CPU and 768 MB.
 
-	git remote add dokku dokku@titaniumsdk.com:v8-snapshot.titaniumsdk.com
+`.github/workflows/container.yml` builds the image, runs the smoke test against it, pushes it to
+`ghcr.io/tidev/v8-snapshot-www` and has Coolify deploy it, on every push to `main`. Nothing builds on
+the server. The workflow needs the `COOLIFY_DEPLOY_TOKEN` secret: a Coolify API token with read and
+deploy.
 
-Then to release:
-
-	git push dokku main
+To roll back, set the application's image tag in Coolify to an earlier commit's SHA and deploy.
+Put it back to `latest` afterwards, or later pushes won't reach it.

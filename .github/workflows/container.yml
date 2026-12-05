@@ -1,0 +1,170 @@
+name: Container image
+
+# Builds the server as a container image, checks it end to end, and on main
+# pushes it to ghcr.io/tidev/v8-snapshot-www and has Coolify deploy it (TI-118).
+# Coolify, on titaniumsdk.com's droplet, only pulls and runs the image: nothing
+# builds on the server.
+#
+# Every commit on main gets an image tagged with its SHA, which is what a
+# rollback goes back to: pin that tag in the Coolify application instead of
+# `latest`, and deploy.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: container-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/tidev/v8-snapshot-www
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Unit tests
+        run: npm test
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Loaded into the local Docker daemon, so the image pushed below is the
+      # image the smoke test ran.
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Under the same memory and CPU limits as in Coolify, so a request that
+      # outgrows them fails here first.
+      - name: Start the image
+        run: |
+          set -euo pipefail
+          docker run --detach --name server --memory 768m --cpus 1 --publish 3000:3000 "$IMAGE:$GITHUB_SHA"
+          for _ in $(seq 30); do
+            if curl --silent --fail --output /dev/null http://localhost:3000/; then
+              echo "Up."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "The server did not answer within 30 seconds."
+          docker logs server
+          exit 1
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          # Peak memory while it works, to size the limit from.
+          (while sleep 1; do docker stats --no-stream --format '{{.MemUsage}}' server; done > stats.txt) &
+          watcher=$!
+          node test/smoke.js http://localhost:3000
+          kill "$watcher"
+          echo "Highest memory use seen: $(sort --human-numeric-sort stats.txt | tail -n 1)"
+
+      - name: Server log
+        if: always()
+        run: docker logs server 2>&1 | tail -n 100 || true
+
+      - name: Log in to the container registry
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+
+      # Coolify runs `latest`, unless a commit's tag is pinned to roll back.
+      # The job waits for the deployment, so a failed one shows here as a red
+      # run rather than only in Coolify.
+      - name: Deploy
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          COOLIFY: https://coolify.titaniumsdk.com/api/v1
+          # The "v8-snapshot" application in Coolify. An identifier, not a
+          # credential.
+          APP: imqv5icu2wbclint4o73y7ch
+          # A Coolify API token with only the read and deploy permissions,
+          # made under Keys & Tokens, API Tokens.
+          TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${TOKEN:-}" ]; then
+            echo "COOLIFY_DEPLOY_TOKEN is unset, so the image was pushed but nothing"
+            echo "deployed it. Add the secret under Settings, Secrets and variables, Actions."
+            exit 1
+          fi
+
+          api() {
+            curl --silent --show-error --fail-with-body \
+              --header "Authorization: Bearer $TOKEN" "$@"
+          }
+
+          deployment=$(api --request POST "$COOLIFY/deploy?uuid=$APP" \
+            | jq --raw-output '.deployments[0].deployment_uuid')
+          echo "Coolify deployment $deployment queued."
+
+          for _ in $(seq 120); do
+            status=$(api "$COOLIFY/deployments/$deployment" | jq --raw-output .status)
+            case "$status" in
+              finished)
+                echo "Deployed."
+                exit 0
+                ;;
+              failed | cancelled*)
+                echo "The deployment ended as $status. Its log is in Coolify."
+                exit 1
+                ;;
+            esac
+            sleep 5
+          done
+          echo "The deployment was still $status after ten minutes."
+          exit 1
+
+      # A re-pushed `latest` leaves its previous version untagged. The newest
+      # 20 commit images are plenty to roll back to.
+      - name: Delete untagged versions
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: v8-snapshot-www
+          package-type: container
+          delete-only-untagged-versions: true
+          min-versions-to-keep: 0
+
+      - name: Keep the newest 20 commit images
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: v8-snapshot-www
+          package-type: container
+          min-versions-to-keep: 20
