@@ -115,9 +115,10 @@ jobs:
           # credential.
           APP: imqv5icu2wbclint4o73y7ch
           # A Coolify API token with only the read and deploy permissions,
-          # made under Keys & Tokens, API Tokens, and limited to this
-          # application. A token limited to another application gets a 404
-          # here, as if this one didn't exist.
+          # made under Keys & Tokens, API Tokens. It is titaniumsdk.com's
+          # deploy token, whose access lists both applications. A token
+          # without this one in its access gets a 404 here, as if the
+          # application didn't exist.
           TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
         run: |
           set -euo pipefail

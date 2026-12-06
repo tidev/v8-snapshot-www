@@ -42,8 +42,9 @@ more gets `mksnapshot` killed by the limit, and the server answers 422 and carri
 `.github/workflows/container.yml` builds the image, runs the smoke test against it, pushes it to
 `ghcr.io/tidev/v8-snapshot-www` and has Coolify deploy it, on every push to `main`. Nothing builds on
 the server. The workflow needs the `COOLIFY_DEPLOY_TOKEN` secret: a Coolify API token with read and
-deploy, limited to the v8-snapshot application. A token limited to another application, such as
-titaniumsdk.com's, gets a 404 from the deploy call.
+deploy. It is the same token titaniumsdk.com deploys with, and its access in Coolify lists both
+applications. A token without the v8-snapshot application in its access gets a 404 from the deploy
+call.
 
 To roll back, set the application's image tag in Coolify to an earlier commit's SHA and deploy.
 Put it back to `latest` afterwards, or later pushes won't reach it.
