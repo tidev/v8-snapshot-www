@@ -62,8 +62,10 @@ jobs:
         run: |
           set -euo pipefail
           docker run --detach --name server --memory 512m --cpus 1 --publish 3000:3000 "$IMAGE:$GITHUB_SHA"
+          # Asked from inside the container, the way Coolify's health check
+          # asks, so an image Coolify would roll back fails here instead.
           for _ in $(seq 30); do
-            if curl --silent --fail --output /dev/null http://localhost:3000/; then
+            if docker exec server wget --quiet --output-document=/dev/null http://localhost:3000/; then
               echo "Up."
               exit 0
             fi
@@ -113,7 +115,10 @@ jobs:
           # credential.
           APP: imqv5icu2wbclint4o73y7ch
           # A Coolify API token with only the read and deploy permissions,
-          # made under Keys & Tokens, API Tokens.
+          # made under Keys & Tokens, API Tokens. It is titaniumsdk.com's
+          # deploy token, whose access lists both applications. A token
+          # without this one in its access gets a 404 here, as if the
+          # application didn't exist.
           TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
         run: |
           set -euo pipefail

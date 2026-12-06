@@ -4,10 +4,11 @@
 FROM node:26-slim
 
 # bzip2 unpacks V8's release archives. The 32-bit `mksnapshot` binaries, for
-# x86 and arm, need the i386 C and C++ runtimes.
+# x86 and arm, need the i386 C and C++ runtimes. Coolify's health check runs
+# `curl` or `wget` inside the container, and the slim image has neither.
 RUN dpkg --add-architecture i386 \
 	&& apt-get update \
-	&& apt-get install --yes --no-install-recommends bzip2 libc6:i386 libstdc++6:i386 \
+	&& apt-get install --yes --no-install-recommends bzip2 libc6:i386 libstdc++6:i386 wget \
 	&& rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
