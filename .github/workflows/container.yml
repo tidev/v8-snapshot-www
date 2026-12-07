@@ -2,8 +2,7 @@ name: Container image
 
 # Builds the server as a container image, checks it end to end, and on main
 # pushes it to ghcr.io/tidev/v8-snapshot-www and has Coolify deploy it (TI-118).
-# Coolify, on titaniumsdk.com's droplet, only pulls and runs the image: nothing
-# builds on the server.
+# The server only pulls and runs the image: nothing builds on it.
 #
 # Every commit on main gets an image tagged with its SHA, which is what a
 # rollback goes back to: pin that tag in the Coolify application instead of
