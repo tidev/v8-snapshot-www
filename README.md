@@ -35,16 +35,10 @@ on a Mac `/gen` only answers its errors. `test/smoke.js` checks a running server
 
 ## Deploy
 
-It runs on titaniumsdk.com's droplet under Coolify, as the application **v8-snapshot** in the
-**TiDev** project, on a Docker network of its own, with 1 CPU and 512 MB, and no swap. A request peaks at about 110 MB. A script that tries to use
-more gets `mksnapshot` killed by the limit, and the server answers 422 and carries on.
-
 `.github/workflows/container.yml` builds the image, runs the smoke test against it, pushes it to
-`ghcr.io/tidev/v8-snapshot-www` and has Coolify deploy it, on every push to `main`. Nothing builds on
-the server. The workflow needs the `COOLIFY_DEPLOY_TOKEN` secret: a Coolify API token with read and
-deploy. It is the same token titaniumsdk.com deploys with, and its access in Coolify lists both
-applications. A token without the v8-snapshot application in its access gets a 404 from the deploy
-call.
+`ghcr.io/tidev/v8-snapshot-www` and has the server deploy it, on every push to `main`. Nothing builds
+on the server. The workflow needs the `COOLIFY_DEPLOY_TOKEN` secret.
 
-To roll back, set the application's image tag in Coolify to an earlier commit's SHA and deploy.
-Put it back to `latest` afterwards, or later pushes won't reach it.
+The server runs the container with memory and CPU limits, so a script that tries to use more gets
+`mksnapshot` killed, and the server answers 422 and carries on. How the server is set up, and how to
+roll back, is in TiDev's private infra repository.

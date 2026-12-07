@@ -1,5 +1,5 @@
-# The snapshot server for titaniumsdk.com's Coolify droplet (TI-118). Built and
-# checked by .github/workflows/container.yml, which pushes it to
+# The V8 snapshot server (TI-118). Built and checked by
+# .github/workflows/container.yml, which pushes it to
 # ghcr.io/tidev/v8-snapshot-www. Nothing builds on the server.
 FROM node:26-slim
 
